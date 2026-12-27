@@ -89,6 +89,16 @@ Ranked by the share of the plan that arrived in its year, lowest first, among gr
 
 "Unknown" and "Unallocated or unspecified" are activities with no usable sector code. Several rows rest on little money, so read the planned column first. The Emergency response sector is no longer near the bottom (76% arrived on 73 activity-years); with UNHCR left in it is 24%.
 
+## Choices I made
+
+Each line is a decision I made, the option I turned down, and why.
+
+- **Original budgets as the plan, not revised ones.** A revised budget is a later plan and would hide slippage.
+- **Only years fully covered by annual budget lines, not multi-year budgets split evenly.** An evenly split multi-year budget is not the plan for any one of its years.
+- **The window ends at the last fully reported year, not the newest one.** The newest year looked like a collapse because of late reporting (see Problems I hit).
+- **A stated rule for each publisher whose budgets do not describe its spending, not silent removal.** Gates, CGIAR and UNHCR each have a written rule in the methodology file, and the per-publisher figures are kept.
+- **A rule of thumb scored first, not the model alone.** Both run on the same rows and split. The model has to beat a check a donor desk could run by hand.
+
 ## How I built it
 
 1. **Download the data** (`ingest/fetch_dportal.py`). It pages through d-portal's `act` (activities), `trans` (transactions) and `budget` tables for Kenya, 5,000 rows per request, with a pause between pages, a User-Agent naming the project, retries with waiting, and a file cache so a re-run the same day does not download again. Every table matched the API's own row count. Raw files go to `data/raw/` (not committed).
@@ -96,7 +106,7 @@ Ranked by the share of the plan that arrived in its year, lowest first, among gr
 3. **Clean it, one rule per function** (`clean/`). Each rule logs rows in, rows out and dollars removed to `data/clean/rule_log.csv`. Incoming funds (the receiver's copy of money the donor already reported), non-aid flow types, impossible dates, exact duplicates, negative amounts and planned-disbursement rows are removed; the full table of rows and dollars removed per rule is in [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md). Rows with a missing sector are kept as "Unknown". After cleaning there are 26,429 activities, 334,070 transactions and 79,571 budget lines.
 4. **Load a database** (`warehouse/build_db.py`). The cleaned parquet files become three DuckDB tables.
 5. **Build the models in SQL** (`sql/01_staging.sql` to `04_marts.sql`, run by `sql/run_sql.py`). The key table is `fact_activity_year`: one row per activity per year with the planned amount, the disbursed amount, their ratio and a coverage class. Of 46,232 activity-years, 25,460 have no original budget, 7,961 have annual lines covering only part of the year, 5,020 are covered only by a longer budget, and 7,791 have a full-year annual budget. Of those, 4,019 have a plan above zero and report a disbursement, and 2,901 remain after the publisher rules. Another 3,408 have a plan above zero but no disbursement row, and the other 364 have a plan of zero or less. Of the 3,408, 710 are counted as zero in the lower-bound version in the methodology file and 2,687 belong to activities that never report a disbursement. Those add to 3,397, not 3,408, because both counts leave out the set-aside publishers (the other 11). The rules:
-   - Planned is the original budget only: a revised budget is a later plan and would hide slippage. Lines with no type count as original (see the methodology file).
+   - Planned is the original budget only. Lines with no type count as original (see the methodology file).
    - Each budget line is cut into calendar-year pieces by days. A check confirms the pieces add back up to the lines. A year is comparable only if annual lines (400 days or fewer) cover every day of it; 3,634 lines run longer than a year.
    - Actual is the sum of disbursements (code D) dated in that year.
    - Years are 2010 to 2024, fixed in `clean/common.py` and `sql/01_staging.sql` so numbers do not change with the run date. Why 2025 is left out is under Problems I hit.
