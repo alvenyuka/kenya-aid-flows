@@ -96,7 +96,7 @@ Each line is a decision I made, the option I turned down, and why.
 - **Original budgets as the plan, not revised ones.** A revised budget is a later plan and would hide slippage.
 - **Only years fully covered by annual budget lines, not multi-year budgets split evenly.** An evenly split multi-year budget is not the plan for any one of its years.
 - **The window ends at the last fully reported year, not the newest one.** The newest year looked like a collapse because of late reporting (see Problems I hit).
-- **A stated rule for each publisher whose budgets do not describe its spending, not silent removal.** Gates, CGIAR and UNHCR each have a written rule in the methodology file, and the per-publisher figures are kept.
+- **A stated rule for each publisher whose budgets do not describe its spending, not left in the headline.** Gates, CGIAR and UNHCR each have a rule in `docs/METHODOLOGY.md`, written after seeing their numbers, and the per-publisher figures and the result with UNHCR included are kept.
 - **A rule of thumb scored first, not the model alone.** Both run on the same rows and split. The model has to beat a check a donor desk could run by hand.
 
 ## How I built it
