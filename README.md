@@ -70,8 +70,8 @@ You need Python 3.13.
 
 ```bash
 pip install -r requirements.txt
-python -m pytest      # runs the tests on the saved results
-python run_all.py     # downloads today's records and rebuilds everything
+python -m pytest               # runs the tests on the saved results
+python run_all.py --refresh   # downloads today's records and rebuilds everything
 ```
 
 The download takes about a quarter of an hour. Donors keep updating their records, so a new run gives slightly different figures from the ones here.

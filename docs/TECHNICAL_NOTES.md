@@ -94,7 +94,7 @@ Each row changes one choice.
 | Budgets of several years, split evenly | 532 | 77% | 2.90 |
 | No payment counted as zero | 3,611 | 63% | 0.82 |
 
-The African Development Bank is 211 cases and $2.38 billion, 51% of the planned money. In all 45 of its projects, every budget line is the same amount in the bank's own currency unit. Among other donors, about 9% of budgets look like that. So its plan looks like a loan total split evenly. Without it, 64% of projects fell short again after a bad year, against 12% after a good one.
+The African Development Bank is 211 cases and $2.38 billion, 51% of the planned money. In all 45 of its projects, every budget line is the same amount in the bank's own currency unit. Among other donors, 9% of budgets with more than one line look like that, counting each project and sector separately. The notebook works this out. So its plan looks like a loan total split evenly. Without it, 64% of projects fell short again after a bad year, against 12% after a good one.
 
 The last row adds 710 cases from projects that report payments in other years. Another 2,687 come from projects that never report a payment, and I left those out.
 

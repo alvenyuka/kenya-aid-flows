@@ -190,6 +190,11 @@ print(f"Arrived without it: {others['arrived_usd'].sum() / others['planned_usd']
 bank_budgets = budgets[(budgets["budget"] == "budget") & budgets["aid"].isin(cases.loc[bank, "aid"])]
 sizes = bank_budgets.groupby(["aid", "budget_sector"])["budget_value"].nunique()
 print(f"Bank projects where every budget line is the same amount: {(sizes == 1).sum()} of {len(sizes)}")
+
+other_budgets = budgets[(budgets["budget"] == "budget") & budgets["aid"].isin(others["aid"])]
+groups = other_budgets.groupby(["aid", "budget_sector"])["budget_value"].agg(["size", "nunique"])
+groups = groups[groups["size"] > 1]
+print(f"Same check on the other donors' budgets: {(groups['nunique'] == 1).mean():.0%}")
 """)
 md("""
 **One donor is half of the money.** The African Development Bank splits each project into equal amounts, so its budget looks like a loan total divided up, not a real yearly plan.
@@ -248,7 +253,7 @@ md("""
 
 **Limits**
 
-- Half of the planned money is one bank, whose budgets are not real yearly plans.
+- Half of the planned money is one bank, whose budgets look like loan totals split evenly, not real yearly plans.
 - Only 2,901 of 46,232 project-years could be compared. Donors who report this well may not be typical.
 - Projects with a plan and no reported payment are left out. Counting them as zero gives 63% instead of 73%.
 - A project can look short because its plan changed.

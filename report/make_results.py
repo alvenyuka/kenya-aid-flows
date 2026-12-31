@@ -1,6 +1,6 @@
 """Collect the headline figures into outputs/results.json.
 
-The README and the results page quote only numbers from this file.
+The results page quotes only numbers from this file. The README also uses follow_up.json and baseline_results.json.
 """
 import json
 import sys

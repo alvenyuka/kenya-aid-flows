@@ -1,6 +1,6 @@
 """Run every stage in order. Stops at the first stage that fails.
 
-    python run_all.py              (re-uses today's downloaded files if they exist)
+    python run_all.py              (re-uses the last download if there is one)
     python run_all.py --refresh    (download again)
 """
 import subprocess
