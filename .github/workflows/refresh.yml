@@ -1,12 +1,6 @@
 name: monthly refresh
 
-# The `refresh` job runs on the 3rd of each month (and by hand from the Actions
-# tab): downloads fresh data, rebuilds every table, runs the SQL checks and the
-# tests. The `test` job runs the test suite alone on every push/PR, so a bad
-# change is caught before the next scheduled refresh rather than up to a month
-# later -- every test here uses tmp_path/monkeypatch fixtures (test_fetch.py,
-# test_run_checks.py and the rest), none hits the live d-portal API or needs
-# data/raw, so this is safe and fast to run on every push.
+# Every month: download fresh data, rebuild everything and test it. Every push: tests only.
 on:
   schedule:
     - cron: "0 5 3 * *"
@@ -29,11 +23,12 @@ jobs:
       - name: Install requirements
         run: pip install -r requirements.txt
 
-      - name: Run every stage (download, clean, warehouse, SQL, checks, baseline, results)
+      - name: Run every stage
         run: python run_all.py --refresh
 
+      # Fresh data gives new numbers, so the README check is left out here
       - name: Run the tests
-        run: python -m pytest -q
+        run: python -m pytest -q --ignore=tests/test_readme_numbers.py
 
       - name: Keep the results file
         uses: actions/upload-artifact@v4
@@ -54,5 +49,5 @@ jobs:
       - name: Install requirements
         run: pip install -r requirements.txt
 
-      - name: Run the tests (no live download; tmp_path/monkeypatch fixtures only)
+      - name: Run the tests
         run: python -m pytest -q

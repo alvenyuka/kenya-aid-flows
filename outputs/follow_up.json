@@ -1,0 +1,19 @@
+{
+  "next_year": {
+    "short_cases_before_last_year": 771,
+    "short_cases_with_next_year": 354,
+    "short_again_after_short_year": 0.635593,
+    "fine_cases_with_next_year": 1067,
+    "short_after_fine_year": 0.12746,
+    "missing_usd": 698139340.704078,
+    "share_made_up": 0.110403,
+    "share_made_up_at_most": 0.567119
+  },
+  "new_projects": {
+    "new_projects": 557,
+    "donor_has_record": 475,
+    "fell_short": 141,
+    "flagged": 50,
+    "flags_right": 41
+  }
+}

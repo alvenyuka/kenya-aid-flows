@@ -1,18 +1,20 @@
 # Kenya Aid Flows
 
-Donors plan to send Kenya money every year. I used public aid records to check how much of it arrives in the year it was planned for.
+Donors tell Kenya how much money they plan to send each year. I used their public records to check how much of it arrives on time.
+
+**73% does. And when a project falls short, it usually falls short again the next year.**
 
 [![tests](https://github.com/alvenyuka/kenya-aid-flows/actions/workflows/refresh.yml/badge.svg)](https://github.com/alvenyuka/kenya-aid-flows/actions/workflows/refresh.yml)
 
-![Bar chart of aid planned and aid paid out for Kenya each year from 2010 to 2024](figures/planned_vs_disbursed_by_year.png)
+![Bar chart of aid planned for Kenya each year from 2010 to 2024, and how much of it arrived in its year](figures/planned_vs_disbursed_by_year.png)
 
 **See the results page:** [kenya-aid-flows.vercel.app](https://kenya-aid-flows.vercel.app)
 
 ## The problem
 
-Suppose a donor plans to pay for a clinic this year. The county hires builders, but only half the money comes. The work stops, whether or not the rest arrives next year.
+Suppose a donor plans to pay for a clinic this year. The county hires builders, but only half the money comes, so the work stops.
 
-Donors publish their budgets and payments in an open standard called IATI, but the records are messy. I built a pipeline that cleans them and compares the plan with the payments, year by year.
+Donors publish their budgets and payments in a shared format called IATI, but the records are messy. I cleaned them and compared the plan with the payments, year by year.
 
 ## What I found
 
@@ -22,22 +24,31 @@ I could fairly compare 2,901 cases between 2010 and 2024. One case is one projec
 
 **2. Is it just a few bad projects?** No, it is common. In 28.9% of cases, less than 70% of the planned money arrived.
 
-**3. Can you see a shortfall coming?** Partly. I flagged projects that had already fallen short in earlier years and tested this on 706 cases, 31% of which fell short. 67% of the flags were right, and they found 59% of the shortfalls. Projects with no history cannot be judged this way. A machine learning model did no better when it raised the same number of flags.
+**3. Does the missing money arrive a year later?** Mostly not. I could follow 354 shortfalls into the next year. After a year that fell short, 64% of projects fell short again. After a year that went fine, 13% did. Only 11% of the missing money came as extra the next year. Some may be hidden inside the next year's plan.
 
-**4. Where are the gaps biggest?** Energy policy stands out for its size: $461 million was planned and 49% arrived.
+![Bar chart. After a year that went fine, 13% of projects fell short the next year. After a year that fell short, 64% did](figures/after_a_short_year.png)
 
-**One exception changes the answer.** I left out three organisations whose budgets cannot be compared with their payments. The main one is UNHCR, the UN refugee agency, whose budget describes what refugees need. With UNHCR included, the 73% falls to 61%.
+**4. Can you see a shortfall coming?** Often. I flagged projects that got under 70% of their plan in earlier years, and tested this on 706 later cases. 67% of the flags were right, and they found 59% of the shortfalls. A machine learning model did no better.
 
-![Histogram of the share of planned money that arrived: many cases sit near 100%, with a long tail of shortfalls](figures/ratio_distribution.png)
+**5. What about a new project?** The donor's other projects help a little. Out of 475 new projects, this raised 50 flags, and 41 were right. But 141 fell short, so it missed most of them.
+
+**One exception changes the answer.** I left out three organisations whose budgets can't be compared with their payments. The main one is UNHCR, the UN refugee agency, whose budget describes what refugees need. With UNHCR included, the 73% falls to 61%.
+
+## What I would do with this
+
+- **A county or ministry:** budget for about three quarters of the money to arrive on time. After a bad year, plan for another.
+- **A donor:** start with energy policy. $461 million was planned there and 49% arrived, the largest gap among the weakest sectors.
 
 ## How I built it
 
 1. **Download.** Python collects the Kenya records from the d-portal website: 469,065 transactions and 113,136 budget lines.
-2. **Inspect.** Before cleaning, I built the simplest table of planned against paid. It swung wildly from year to year, which told me the raw data could not be trusted.
+2. **Inspect.** Before cleaning, I built the simplest table of planned against paid. Payments were nearly five times the plan in one year and a fifth of it in another, so the raw data could not be trusted. In 2018, one organisation had repeated its budgets, adding nearly $12 billion that was never planned.
 3. **Clean.** I removed 102,089 payments that the receiver had reported a second time, 7,403 exact duplicates and 824 impossible dates, among others. Every rule records how many rows it removed.
 4. **Compare.** SQL queries in DuckDB, a small database in one file, match each project's plan to its payments.
 5. **Check.** Ten SQL checks look for mistakes, such as money lost between steps. If one fails, the pipeline stops.
 6. **Report.** The last step writes the charts and the web page.
+
+The [notebook](https://nbviewer.org/github/alvenyuka/kenya-aid-flows/blob/main/Kenya_Aid_Flows.ipynb) walks through it from the raw data to the answers.
 
 ## Choices I made
 
@@ -48,7 +59,7 @@ I could fairly compare 2,901 cases between 2010 and 2024. One case is one projec
 ## Limits
 
 - Only 2,901 of 46,232 cases had enough information to compare. The donors who report well may not be typical.
-- Projects with a budget but no reported payment are left out, because I cannot tell "not paid" from "not reported". The true share that arrived could be lower.
+- Projects with a budget but no reported payment are left out, because I cannot tell "not paid" from "not reported". Counting the ones I could check as zero gives 63% instead of 73%.
 - A project can look short because its plan changed, not because the donor failed.
 - I decided which organisations to leave out after seeing their numbers. The reasons are in the technical notes.
 
@@ -64,7 +75,7 @@ python -m pytest      # runs the tests
 
 ## Where things are
 
-The folders follow the order of the work: `ingest/`, `clean/`, `warehouse/`, `sql/`, `checks/`, `model/`, `report/`, `site/`. For the tables by year, donor and sector, and every exception, see the [technical notes](docs/TECHNICAL_NOTES.md).
+The folders follow the order of the work: `ingest/`, `clean/`, `warehouse/`, `sql/`, `checks/`, `model/`, `report/`, `site/`. The [technical notes](docs/TECHNICAL_NOTES.md) have the tables by year, donor and sector.
 
 ## License
 

@@ -1,43 +1,31 @@
-# Technical notes: Kenya Aid Flows
+# Technical notes
 
-The full write-up, with every step, table and caveat. The short version is the [README](../README.md).
+How the figures are worked out, and the full tables. The findings are in the [README](../README.md).
 
-A development-finance pipeline that reads Kenya's open IATI aid data, cleans it, and measures how much of the money donors scheduled for a year actually arrived in that year.
+## What is compared
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](../LICENSE)
-[![tests](https://github.com/alvenyuka/kenya-aid-flows/actions/workflows/refresh.yml/badge.svg)](https://github.com/alvenyuka/kenya-aid-flows/actions/workflows/refresh.yml)
+One **case** is one project in one calendar year. A case is compared only when:
 
-![Bar chart of planned and disbursed aid to Kenya by year, 2010 to 2024, for activities with a full-year annual budget](../figures/planned_vs_disbursed_by_year.png)
+- the donor's first yearly budgets cover the whole year, and the plan is above zero;
+- at least one payment is reported in that year;
+- the donor is not one of the three left out below.
 
-## What this project does
+That leaves 2,901 cases from 1,416 projects, out of 46,232.
 
-Donors tell Kenya how much they plan to give in a year, and governments and charities budget around those promises. When the money arrives late or short, projects stall. I followed the money from the raw IATI records to a figure a finance ministry or a donor desk can check, and asked four questions along the way.
+| Word | Meaning here |
+|---|---|
+| Planned | The first budget. A budget with no type counts as a first budget, as the [IATI standard](https://iatistandard.org/en/iati-standard/203/activity-standard/iati-activities/iati-activity/budget/) says |
+| Paid | Payments by the donor (code D) dated in that year |
+| Arrived | Paid, but never more than the plan |
+| Fell short | Paid less than 70% of the plan. The 70% line is my choice |
 
-The measure is a variant inspired by the Paris Declaration and [GPEDC indicator 5a](https://www.effectivecooperation.org/system/files/2021-02/Global%20Partnership%20Monitoring_Indicator%20Framework.pdf) (annual predictability: the share of aid disbursed within the fiscal year for which it was scheduled). It differs in four ways: it uses calendar years, not Kenya's July to June fiscal year; it works at activity level, not donor-country level; it includes NGO publishers; and an overshoot is not penalised in the main figure (a penalised variant is in the methodology file).
+The idea comes from an official measure of how predictable aid is ([GPEDC indicator 5a](https://www.effectivecooperation.org/system/files/2021-02/Global%20Partnership%20Monitoring_Indicator%20Framework.pdf)). Mine uses calendar years, single projects and charities as well as governments, so the two can't be compared directly.
 
-The data is the International Aid Transparency Initiative (IATI) records for Kenya, read through the d-portal query API: 26,438 activities, 469,065 transactions and 113,136 budget lines, snapshot taken 2026-10-19. Years compared: 2010 to 2024. DuckDB (a database in one file) holds the tables and plain numbered SQL files build the results.
+## Results by year
 
-## The questions and what I found
+"Paid / planned" counts extra money too, so it can go above 1.
 
-Live results page: https://kenya-aid-flows.vercel.app (built by `site/build_page.py` from the same results files). The sensitivity versions, the publisher rules and the cleaning table are in [`docs/METHODOLOGY.md`](METHODOLOGY.md).
-
-The measure covers activity-years (one project in one calendar year) where the donor's original annual budget lines cover the whole year, the plan is above zero, and at least one disbursement is reported. Three publishers whose budgets cannot be compared with their spending (Gates Foundation, CGIAR, UNHCR) are set aside by stated rules. That leaves 2,901 activity-years from 1,416 activities.
-
-**1. How much of the money donors scheduled for a year arrived in that year?** 73%. Of $4.63 billion planned, $3.40 billion was disbursed up to the plan. Any amount above plan is not counted, so one over-spending project cannot hide another that fell short. A variant that also penalises overshoot (money that arrived divided by the larger of disbursed and planned) gives 60%. Steps 3 to 5 and 9.
-
-**2. Is the problem a few large misses or a common pattern?** A common pattern. Overall $4.45 billion was disbursed against $4.63 billion planned (a ratio of 0.96, and the middle activity-year sent 0.95 of its plan), yet 28.9% of activity-years received under 70% of plan. 58.8% fell short of plan (under 99%), 34.6% went over (above 101%), and 6.7% were within 1% of plan. Step 9 and the histogram below.
-
-**3. Can a shortfall be seen coming from a project's own history?** Yes, with a simple rule. The rule flags an activity-year when the same activity disbursed under 70% of plan in earlier years. Scored on 706 activity-years from 2020 on (the 557 in those years with no earlier year cannot be scored by this rule), of which 31% came in under 70% (the base rate, which is also the hit rate of flagging everything), its precision (the share of flags that were right) is 67% and its recall (the share of true cases caught) is 59%. Lift is precision divided by the base rate: 2.2, so its flags are right 2.2 times as often as flagging at random. Step 7.
-
-A logistic regression does not beat that rule. It is a standard classifier that weighs each input and gives the chance, from 0 to 1, that an activity-year falls short. Trained on 779 activity-years before 2020 and scored on the same 706 test rows, it scores 0.70 against 0.66 for the rule by PR-AUC (area under the precision-recall curve: how well the scores put true cases first; random order scores about the base rate, 0.31), with the rule ranked by its earlier-years ratio, lowest first. On 706 rows a gap that small may be noise. At the same number of flags (192) the model's precision is 65% against 67% and its recall 58% against 59%, so on the flags themselves it is no better. Step 8.
-
-**4. Which donors and sectors fall furthest short?** Among groups with at least 10 comparable activity-years, the lowest reporting organisations are Diakonia (1% arrived), the International Trade Centre (3%) and Stichting Agriterra (15%), all on small plans. The largest planned sum near the bottom is energy policy: $461 million planned and 49% arrived. The two tables further down list the bottom ten of each. Step 9.
-
-**UNHCR is set aside, and it matters.** The UN refugee agency (UNHCR, XM-DAC-41121) publishes needs-based budgets, an appeal for what is needed, and reports most of its spending as expenditure, not disbursement. Its 8 activity-years carry $1.35 billion of planned money and only 20% of it arrived as disbursement. With UNHCR left in, the result is 61% arrived and a ratio of 0.79 on 2,909 activity-years. The rule that sets it aside was written after looking at UNHCR's numbers, so it is built to describe it.
-
-By year (`outputs/results.json`, written by `report/make_results.py`). Arrived is the share of the plan that arrived in its year, and the sixth column puts UNHCR back, which is the dip in 2016 to 2020, 2023 and 2024:
-
-| Year | Activity-years | Planned ($m) | Disbursed ($m) | Arrived | Arrived with UNHCR | Ratio | Median ratio | Under 70% of plan |
+| Year | Cases | Planned ($m) | Paid ($m) | Arrived | With UNHCR | Paid / planned | Middle case | Fell short |
 |---|---|---|---|---|---|---|---|---|
 | 2010 | 90 | 145 | 137 | 68% | 68% | 0.94 | 1.05 | 15.6% |
 | 2011 | 107 | 197 | 212 | 74% | 74% | 1.07 | 1.16 | 11.2% |
@@ -55,15 +43,11 @@ By year (`outputs/results.json`, written by `report/make_results.py`). Arrived i
 | 2023 | 275 | 420 | 406 | 71% | 56% | 0.97 | 0.93 | 29.1% |
 | 2024 | 278 | 591 | 545 | 77% | 63% | 0.92 | 0.93 | 24.1% |
 
-![Histogram of disbursed divided by planned for each activity-year, with lines at 70% and 100%](../figures/ratio_distribution.png)
+## Weakest donors and sectors
 
-The bunch near 1.0 is activities that sent about what they planned. The long tail to the left is the shortfall, and the pile at zero is activity-years with a plan and almost nothing disbursed.
+Only groups with at least 10 cases are ranked (27 donors and 27 sectors). Several rest on little money, so read the planned column first.
 
-### Which donors and sectors fall furthest short
-
-Ranked by the share of the plan that arrived in its year, lowest first, among groups with at least 10 comparable activity-years (27 donors and 27 sectors qualify), because smaller groups swing on one or two projects. NGOs and agencies report too, so the first column is a reporting organisation.
-
-| Reporting organisation | Activity-years | Planned ($m) | Arrived | Ratio |
+| Reporting organisation | Cases | Planned ($m) | Arrived | Paid / planned |
 |---|---|---|---|---|
 | Diakonia | 11 | 1 | 1% | 0.01 |
 | International Trade Centre (ITC) | 30 | 13 | 3% | 0.03 |
@@ -76,7 +60,7 @@ Ranked by the share of the plan that arrived in its year, lowest first, among gr
 | AFD | 38 | 55 | 60% | 0.75 |
 | Liverpool School of Tropical Medicine | 11 | 2 | 66% | 0.71 |
 
-| Sector group | Activity-years | Planned ($m) | Arrived | Ratio |
+| Sector group | Cases | Planned ($m) | Arrived | Paid / planned |
 |---|---|---|---|---|
 | Unknown | 16 | 27 | 13% | 0.14 |
 | Unallocated or unspecified | 14 | 7 | 18% | 0.20 |
@@ -89,89 +73,85 @@ Ranked by the share of the plan that arrived in its year, lowest first, among gr
 | Population and reproductive health | 101 | 101 | 68% | 0.92 |
 | Other social infrastructure | 95 | 89 | 72% | 0.78 |
 
-"Unknown" and "Unallocated or unspecified" are activities with no usable sector code. Several rows rest on little money, so read the planned column first. The Emergency response sector is no longer near the bottom (76% arrived on 73 activity-years); with UNHCR left in it is 24%.
+## How the answer changes
 
-## Choices I made
+Each row changes one choice.
 
-Each line is a decision I made, the option I turned down, and why.
+| Version | Cases | Arrived | Paid / planned |
+|---|---:|---:|---:|
+| Main result | 2,901 | 73% | 0.96 |
+| UNHCR put back | 2,909 | 61% | 0.79 |
+| Direct spending counted as payments | 2,901 | 76% | 1.00 |
+| Only budgets that state their type | 2,000 | 73% | 0.98 |
+| Plans covering part of a year | 3,527 | 72% | 1.08 |
+| Budgets of several years, split evenly | 532 | 77% | 2.90 |
+| No payment counted as zero | 3,611 | 63% | 0.82 |
 
-- **Original budgets as the plan, not revised ones.** A revised budget is a later plan and would hide slippage.
-- **Only years fully covered by annual budget lines, not multi-year budgets split evenly.** An evenly split multi-year budget is not the plan for any one of its years.
-- **The window ends at the last fully reported year, not the newest one.** The newest year looked like a collapse because of late reporting (see Problems I hit).
-- **A stated rule for each publisher whose budgets do not describe its spending, not left in the headline.** Gates, CGIAR and UNHCR each have a rule in `docs/METHODOLOGY.md`, written after seeing their numbers, and the per-publisher figures and the result with UNHCR included are kept.
-- **A rule of thumb scored first, not the model alone.** Both run on the same rows and split. The model has to beat a check a donor desk could run by hand.
+The last row adds 710 cases from projects that report payments in other years. Another 2,687 come from projects that never report a payment, and I left those out.
 
-## How I built it
+## Donors left out
 
-1. **Download the data** (`ingest/fetch_dportal.py`). It pages through d-portal's `act` (activities), `trans` (transactions) and `budget` tables for Kenya, 5,000 rows per request, with a pause between pages, a User-Agent naming the project, retries with waiting, and a file cache so a re-run the same day does not download again. Every table matched the API's own row count. Raw files go to `data/raw/` (not committed).
-2. **Look at the raw data** (`explore/first_look.py`). It prints transaction codes, flow types, budget types and missing values, then builds the simplest planned-vs-disbursed table with no cleaning. That table is unstable (0.20 to 4.93 depending on the year, 1.07 overall), which is what the later steps fix.
-3. **Clean it, one rule per function** (`clean/`). Each rule logs rows in, rows out and dollars removed to `data/clean/rule_log.csv`. In the transactions table that was 102,089 rows of incoming funds, 7,403 exact duplicates and 824 bad dates. Incoming funds (the receiver's copy of money the donor already reported), non-aid flow types, impossible dates, exact duplicates, negative amounts and planned-disbursement rows are removed; the full table of rows and dollars removed per rule is in [`docs/METHODOLOGY.md`](METHODOLOGY.md). Rows with a missing sector are kept as "Unknown". After cleaning there are 26,429 activities, 334,070 transactions and 79,571 budget lines.
-4. **Load a database** (`warehouse/build_db.py`). The cleaned parquet files become three DuckDB tables.
-5. **Build the models in SQL** (`sql/01_staging.sql` to `04_marts.sql`, run by `sql/run_sql.py`). The key table is `fact_activity_year`: one row per activity per year with the planned amount, the disbursed amount, their ratio and a coverage class. Of 46,232 activity-years, 25,460 have no original budget, 7,961 have annual lines covering only part of the year, 5,020 are covered only by a longer budget, and 7,791 have a full-year annual budget. Of those, 4,019 have a plan above zero and report a disbursement, and 2,901 remain after the publisher rules. Another 3,408 have a plan above zero but no disbursement row, and the other 364 have a plan of zero or less. Of the 3,408, 710 are counted as zero in the lower-bound version in the methodology file and 2,687 belong to activities that never report a disbursement. Those add to 3,397, not 3,408, because both counts leave out the set-aside publishers (the other 11). The rules:
-   - Planned is the original budget only. Lines with no type count as original (see the methodology file).
-   - Each budget line is cut into calendar-year pieces by days. A check confirms the pieces add back up to the lines. A year is comparable only if annual lines (400 days or fewer) cover every day of it; 3,634 lines run longer than a year.
-   - Actual is the sum of disbursements (code D) dated in that year.
-   - Years are 2010 to 2024, fixed in `clean/common.py` and `sql/01_staging.sql` so numbers do not change with the run date. Why 2025 is left out is under Problems I hit.
-   - Each activity gets one sector group: the one with the most disbursed money, else the most planned money.
-6. **Check the tables** (`checks/`, run by `checks/run_checks.py`). Ten SQL queries that must return zero rows, including that the day split keeps every budget dollar, that every comparable row has a full year of annual coverage (tested day by day from the budget table), that no disbursement is lost between the cleaned data and the fact table, and that two differently grouped marts agree. The script exits with an error if any returns a row.
-7. **Try a rule of thumb** (`baseline/rule_of_thumb.py`). For each activity-year, add up the plans and disbursements of the same activity's earlier years. If that ratio is under 70%, flag it, then compare with what happened that year. The headline version scores only years with a disbursement. It excludes Gates by the copy rule on all years, and CGIAR and UNHCR using only years before 2020. A second version counts a missing disbursement as zero when the activity disbursed in an earlier year (nothing from later years decides who is in): precision 77% against a 46% base rate on 929 activity-years, but 132 of its 263 true positives are years with no disbursement row, so it partly detects activities that stop reporting.
-8. **Fit a model** (`model/slippage.py`). A logistic regression (defined above) flags activity-years likely to arrive under 70% of plan. Same rows, same 2020 split and no peeking at later years as the rule. It is trained on years before 2020 only, with features from earlier years: the activity's earlier ratio and count of earlier years, plan size, the publisher's earlier record and the sector with the most planned money. The publisher's record keeps updating through the test years, from strictly earlier years only, like the activity's own earlier ratio: a 2022 row uses the outcomes of 2020 and 2021. At a fixed 0.5 cut-off it flags 134 rows with 75% precision and 47% recall. Nothing was tuned on the test years.
-9. **Write the figures** (`report/make_results.py`, then `report/make_figures.py`) into `outputs/results.json` and `figures/`. The numbers in these notes come from that file and the other two results files, `outputs/baseline_results.json` and `outputs/model_results.json`.
-10. **Build the page** (`site/build_page.py`) writes the results page `site/index.html` from `outputs/results.json` and `outputs/model_results.json`.
-11. **Test the rules** (`tests/`). Small hand-made tables test every cleaning rule, the history features, the year settings in SQL and Python are tested to agree, and a tiny DuckDB tests that `run_checks.py` reports a failing check and exits non-zero.
+| Donor | Why | The rule |
+|---|---|---|
+| Gates Foundation | All 1,090 cases are within 1% of the plan, so the budget looks copied from the payments | At least 100 cases, 95% within 1% |
+| CGIAR | Usually pays 4.47 times its budget, so the budget covers only part of its work | At least 100 cases, typical ratio above 3 |
+| UNHCR | Its budget describes needs. Only 20% of $1.35 billion arrived | At least 3 years, under 30% paid every year, most budgets without a type, and more direct spending than payments |
 
-## Problems I hit
+I set these limits after seeing the numbers. The UNHCR rule is written to fit UNHCR.
 
-- **Multi-year budgets made the ratio meaningless.** Split evenly, a three-year budget is not the plan for any one of its years. The sensitivity run on those years alone gives a ratio of 2.90 against 0.96 for the headline. Only years fully covered by annual lines are compared.
-- **Three publishers' budgets did not describe their spending.** Gates copied its disbursements into its budget (100% of its 1,090 activity-years within 1% of plan), CGIAR budgeted only a slice (median ratio 4.47), and UNHCR budgeted needs (20% arrived). The per-publisher figures are in `outputs/results.json` and each has a stated rule in the methodology file. IFC had the same kind of problem: its disbursements are flow type 35 (private market investment), not aid, and the cleaning log shows 129 rows worth $3,842 million, so keeping only flow type 10 (and blank) removed them.
-- **The newest year looked like a collapse.** Disbursements dated 2025 are 25% below 2024 while the 2025 budgets are the largest of any year. I treated that as late reporting and ended the window at 2024.
-- **A row counter is not a duplicate test.** In the transactions table `trans_id` is only a row counter inside each activity (`clean/clean_transactions.py`), so it cannot identify a repeated row and is left out of the duplicate key. The sector stays in the key, because one disbursement split over two sectors is two real rows and dropping the sector would delete one of them. The key is the activity, reference, date, code, flow type, currency, amount and sector.
-- **The budget table holds two kinds of rows.** d-portal mixes budgets and planned disbursements in one table. The rule log shows 24,209 planned-disbursement rows, so they are removed before anything is summed.
+## Cleaning
 
-## Data
+| Table and rule | Rows removed | USD removed ($m) |
+|---|---|---|
+| activities: duplicates | 9 | 0 |
+| transactions: incoming funds (codes IF and 11) | 102,089 | 11,153 |
+| transactions: non-ODA flow types | 5,863 | 14,453 |
+| transactions: impossible dates | 824 | 2,284 |
+| transactions: exact duplicates | 7,403 | 4,095 |
+| transactions: negative commitments and disbursements | 18,815 | -3,691 |
+| transactions: no matching activity | 1 | 0 |
+| budgets: planned-disbursement rows | 24,209 | 3,479 |
+| budgets: impossible dates | 5,217 | 9,567 |
+| budgets: exact duplicates | 2,753 | 23,239 |
+| budgets: negative budgets | 1,386 | -294 |
 
-IATI data for Kenya through the d-portal query API (`https://d-portal.org/q.json`), retrieved 2026-10-19 (the snapshot date: a re-run reuses the most recent download and keeps this date unless run with `--refresh`). Each publisher sets its own licence in the IATI Registry. The raw data is not redistributed here, and derived figures credit "IATI publishers via d-portal.org", retrieved 2026-10-19. Amounts are in US dollars as converted by d-portal.
+The receiver's copy of a payment is removed so money isn't counted twice. "Non-ODA" means money that isn't aid, such as private investment. Rows with no sector are kept and marked "Unknown".
 
-## Limits
+## Does the missing money arrive later?
 
-- Only 2,901 of 46,232 activity-years can be compared, and publishers that give full-year budgets are not a random sample of aid to Kenya.
-- The comparison is against the original budget. Budgets are often revised, so a project can look short when its plan changed.
-- Removing incoming funds does not remove every double count: if a donor and its implementer both report one disbursement, both stay.
-- Negative commitments and disbursements (reversals) are dropped, not netted: 18,815 rows summing to -$3,691 million across the whole cleaned transaction table, and 1,386 negative budget rows summing to -$294 million. I did not measure the effect on the headline figures.
-- Overlapping original budget lines are added together. Inside the headline set that is $10 million of $4.63 billion planned (0.2%), so I left it in.
-- The publisher thresholds were chosen after seeing the data, and other unusual publishers may remain.
-- A zero disbursement can be a reporting habit (spending reported as expenditure). The expenditure version counts D plus E, which double counts a publisher that reports the same money both ways.
-- Sector names come from a list I typed from the OECD DAC codes. I have not compared the yearly totals with published Kenya aid figures.
-- The baseline is scored on 706 activity-years, and 557 test-year rows had no earlier year to learn from.
+`baseline/follow_up.py` puts each case beside the same project's next year.
 
-## How to run
+- 771 cases before 2024 fell short, and 354 have a next year that can be compared. The rest often have no payment or no yearly budget the next year, so the true picture may be worse.
+- The 354 cases were missing $698 million. The next year, 11% of that was paid on top of the new plan.
+- If every dollar paid the next year was late money, it would cover 57%.
 
-Prerequisites: Python 3.13 with the packages in `requirements.txt` (DuckDB, pandas, pyarrow, requests, matplotlib, scikit-learn, numpy, pytest).
+## Can a shortfall be predicted?
 
-```
-python -m pip install -r requirements.txt
-python run_all.py            # all stages; the first download takes about 14 minutes
-python -m pytest             # the tests
-```
+All tests use 2020 to 2024, and only the years before each case.
 
-Each stage also runs alone, for example `python checks/run_checks.py`. `python run_all.py --refresh` downloads again.
+| | Flags | Flags that were right | Shortfalls found |
+|---|---:|---:|---:|
+| Simple rule: got under 70% in earlier years | 192 | 67% | 59% |
+| Logistic regression, same number of flags | 192 | 65% | 58% |
 
-`.github/workflows/refresh.yml` runs on the 3rd of each month at 05:00 UTC, and on demand from the Actions tab. It downloads fresh data, runs every stage with `--refresh`, runs the tests and keeps `outputs/*.json` as a downloadable artifact. It does not deploy the results page. Its first scheduled run has not happened yet.
+- 706 cases have an earlier year, and 31% of them fell short.
+- The model learns from 779 cases before 2020. Ranked over every possible cut-off, it scores 0.70 against 0.66 for the rule (PR-AUC). That gap is too small to matter on 706 cases.
+- 557 other cases had no earlier year. For 475 of them the donor had a record on other projects. Flagging donors under 70% raised 50 flags, 41 of them right, out of 141 shortfalls. Eight of the flags are one donor, the International Trade Centre.
 
-## Project structure
+## Mistakes I found and fixed
 
-```
-ingest/     download with retries and a cache      explore/   raw-data facts, first naive table
-clean/      one function per cleaning rule         warehouse/ parquet files into DuckDB
-sql/        staging, fact, dimensions, marts       checks/    SQL queries that must return zero rows
-baseline/   the 70% rule and its scores            report/    results.json and the charts
-model/      logistic regression vs the rule         site/      results page and its builder
-outputs/    results.json and its inputs            figures/   the two charts
-tests/      pytest                                 run_all.py every stage in order
-```
+- **Splitting long budgets evenly made no sense.** Those cases paid 2.90 times the plan. I now compare only years covered by yearly budgets.
+- **2025 looked like a collapse.** Payments were 25% below 2024. Donors report late, so I stop at 2024.
+- **My first table rounded dates to the nearest year.** A payment in August 2019 counted as 2020. It only affected the table before cleaning.
 
-## License
+## Other limits
 
-MIT. See `LICENSE`.
+- If a donor and its partner both report the same payment as their own, both are counted.
+- Negative amounts are corrections. I removed them, because the payment they correct is often missing.
+- Overlapping budgets are added together. That is 0.2% of the planned money.
+- Sector names come from a list I typed from the OECD codes.
+- I have not compared the yearly totals with official figures for Kenya.
 
-Alven Yuka · [LinkedIn](https://www.linkedin.com/in/alven-yuka-610b78174/) · [Email](mailto:alvenyuka2@gmail.com)
+## How it is checked
+
+Ten SQL checks run after the tables are built, for example that no payment is lost between steps. The tests cover each cleaning rule with small hand-made tables, and compare the README with the results files. GitHub runs the tests on every change, and is set to download fresh data and rebuild everything each month.

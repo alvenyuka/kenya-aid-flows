@@ -22,8 +22,8 @@ def latest_raw_file(table_name):
 
 
 def year_from_day(day_numbers):
-    """Days since 1970 -> calendar year, using the average year length (good enough here)."""
-    return (1970 + day_numbers / 365.25).astype("float").round(0)
+    """Days since 1970 -> calendar year. Impossible dates become empty."""
+    return pd.to_datetime(day_numbers, unit="D", errors="coerce").dt.year
 
 
 def main():
