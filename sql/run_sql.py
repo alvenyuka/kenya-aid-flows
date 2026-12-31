@@ -1,4 +1,4 @@
-"""Stage 4: run every numbered .sql file in this folder, in order, against the DuckDB file."""
+"""Run every numbered .sql file in this folder, in order, against the DuckDB file."""
 from pathlib import Path
 
 import duckdb

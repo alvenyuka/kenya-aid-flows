@@ -1,11 +1,7 @@
 -- Staging: thin views over the cleaned tables, so later files read from clear names.
 
--- Years that are compared: 2010 to 2024, fixed numbers (not the run date) so results do
--- not change when the calendar year turns. They must equal FIRST_YEAR and END_YEAR in
--- clean/common.py; tests/test_settings.py checks that. IATI reporting before 2010 is thin.
--- The window ends in 2024 because publishers report late: in the 2026-10-19 download,
--- disbursements dated 2025 were about 25% below 2024 while the 2025 budgets were the
--- largest ever, which looks like missing reports, not a real fall.
+-- The years I compare. They must equal FIRST_YEAR and END_YEAR in clean/common.py (a test checks this).
+-- It stops at 2024 because donors report late: payments dated 2025 still look about 25% too low.
 CREATE OR REPLACE VIEW year_window AS
 SELECT
     2010 AS first_year,

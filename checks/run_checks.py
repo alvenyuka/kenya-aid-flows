@@ -1,4 +1,4 @@
-"""Stage 5: run every checks/*.sql file. Each file is a query that must return zero rows.
+"""Run every checks/*.sql file. Each file is a query that must return zero rows.
 Exits with status 1 if any check returns rows."""
 import sys
 from pathlib import Path

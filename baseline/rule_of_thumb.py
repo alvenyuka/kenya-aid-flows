@@ -1,4 +1,4 @@
-"""Stage 7: a simple rule to beat before trying a model.
+"""A simple rule to beat before trying a model.
 
 Flag a project when it received under 70% of its plan in earlier years, then check what happened that year.
 Only 2020 to 2024 are scored, and a flag never uses that year or later ones.

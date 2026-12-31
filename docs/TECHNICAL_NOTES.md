@@ -19,6 +19,8 @@ That leaves 2,901 cases from 1,416 projects, out of 46,232.
 | Arrived | Paid, but never more than the plan |
 | Fell short | Paid less than 70% of the plan. The 70% line is my choice |
 
+The code uses longer names: a case is an `activity_year`, a donor is a `publisher`, and falling short is `slippage` or `under_70`.
+
 The idea comes from an official measure of how predictable aid is ([GPEDC indicator 5a](https://www.effectivecooperation.org/system/files/2021-02/Global%20Partnership%20Monitoring_Indicator%20Framework.pdf)). Mine uses calendar years, single projects and charities as well as governments, so the two can't be compared directly.
 
 ## Results by year
@@ -42,6 +44,8 @@ The idea comes from an official measure of how predictable aid is ([GPEDC indica
 | 2022 | 200 | 417 | 376 | 68% | 68% | 0.90 | 0.88 | 32.5% |
 | 2023 | 275 | 420 | 406 | 71% | 56% | 0.97 | 0.93 | 29.1% |
 | 2024 | 278 | 591 | 545 | 77% | 63% | 0.92 | 0.93 | 24.1% |
+
+The spread of single cases is in [this chart](../figures/ratio_distribution.png).
 
 ## Weakest donors and sectors
 
@@ -73,6 +77,8 @@ Only groups with at least 10 cases are ranked (27 donors and 27 sectors). Severa
 | Population and reproductive health | 101 | 101 | 68% | 0.92 |
 | Other social infrastructure | 95 | 89 | 72% | 0.78 |
 
+Almost all the energy policy money ($460.7 million) is four power projects of the African Development Bank, so read it with the note on that bank below.
+
 ## How the answer changes
 
 Each row changes one choice.
@@ -81,11 +87,14 @@ Each row changes one choice.
 |---|---:|---:|---:|
 | Main result | 2,901 | 73% | 0.96 |
 | UNHCR put back | 2,909 | 61% | 0.79 |
+| Without the African Development Bank | 2,690 | 75% | 0.88 |
 | Direct spending counted as payments | 2,901 | 76% | 1.00 |
 | Only budgets that state their type | 2,000 | 73% | 0.98 |
 | Plans covering part of a year | 3,527 | 72% | 1.08 |
 | Budgets of several years, split evenly | 532 | 77% | 2.90 |
 | No payment counted as zero | 3,611 | 63% | 0.82 |
+
+The African Development Bank is 211 cases and $2.38 billion, 51% of the planned money. In all 45 of its projects, every budget line is the same amount in the bank's own currency unit. Among other donors, about 9% of budgets look like that. So its plan looks like a loan total split evenly. Without it, 64% of projects fell short again after a bad year, against 12% after a good one.
 
 The last row adds 710 cases from projects that report payments in other years. Another 2,687 come from projects that never report a payment, and I left those out.
 
@@ -121,8 +130,8 @@ The receiver's copy of a payment is removed so money isn't counted twice. "Non-O
 
 `baseline/follow_up.py` puts each case beside the same project's next year.
 
-- 771 cases before 2024 fell short, and 354 have a next year that can be compared. The rest often have no payment or no yearly budget the next year, so the true picture may be worse.
-- The 354 cases were missing $698 million. The next year, 11% of that was paid on top of the new plan.
+- 771 cases before 2024 fell short, and 354 have a next year that can be compared. The rest often have no payment or no yearly budget the next year, so nobody can tell from this data what happened to them.
+- The 354 cases were missing $698 million. The next year, 11% of that was paid on top of the new plan. The African Development Bank is 67% of the missing money. Without it, the 11% is 8%.
 - If every dollar paid the next year was late money, it would cover 57%.
 
 ## Can a shortfall be predicted?
@@ -135,8 +144,8 @@ All tests use 2020 to 2024, and only the years before each case.
 | Logistic regression, same number of flags | 192 | 65% | 58% |
 
 - 706 cases have an earlier year, and 31% of them fell short.
-- The model learns from 779 cases before 2020. Ranked over every possible cut-off, it scores 0.70 against 0.66 for the rule (PR-AUC). That gap is too small to matter on 706 cases.
-- 557 other cases had no earlier year. For 475 of them the donor had a record on other projects. Flagging donors under 70% raised 50 flags, 41 of them right, out of 141 shortfalls. Eight of the flags are one donor, the International Trade Centre.
+- The model learns from 779 cases before 2020. Ranked over every possible cut-off, it scores 0.70 against 0.66 for the rule (PR-AUC). The model ranks slightly better, but with 706 cases the gap could be chance.
+- 332 cases from 2020 on were the first year a project was ever paid. For 281 of them the donor had a record on other projects. Flagging donors under 70% raised 35 flags, 30 of them right, out of 92 shortfalls. Seven of the flags are one donor, the International Trade Centre.
 
 ## Mistakes I found and fixed
 

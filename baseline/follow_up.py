@@ -1,12 +1,18 @@
-"""Stage 9: two questions about shortfalls. Writes outputs/follow_up.json.
+"""Two questions about shortfalls. Writes outputs/follow_up.json.
 
 1. When a project falls short, does the missing money arrive the next year?
-2. For a project with no history, does the donor's record on other projects help?
+2. For a project that was never paid before, does the donor's record on other projects help?
+
+Both are also worked out without the largest donor, which is half of the planned money.
 """
 import json
+import sys
 from pathlib import Path
 
 import duckdb
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "report"))
+from rounding import round_numbers  # noqa: E402
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 DB_PATH = PROJECT_DIR / "data" / "aid_flows.duckdb"
@@ -14,6 +20,7 @@ OUTPUT_PATH = PROJECT_DIR / "outputs" / "follow_up.json"
 
 THRESHOLD = 0.7
 TEST_FIRST_YEAR = 2020
+LARGEST_DONOR = "XM-DAC-46002"  # African Development Bank
 
 
 def load_cases():
@@ -21,9 +28,16 @@ def load_cases():
     connection = duckdb.connect(str(DB_PATH), read_only=True)
     cases = connection.execute(
         """
-        SELECT aid, reporting_ref AS donor, year, planned_usd AS planned, disbursed_usd AS paid
-        FROM comparable_activity_years
-        ORDER BY aid, year
+        SELECT c.aid, c.reporting_ref AS donor, c.year, c.planned_usd AS planned, c.disbursed_usd AS paid,
+               p.first_payment_year
+        FROM comparable_activity_years AS c
+        INNER JOIN (
+            SELECT aid, MIN(trans_year) AS first_payment_year
+            FROM raw_transactions
+            WHERE trans_code = 'D'
+            GROUP BY aid
+        ) AS p ON p.aid = c.aid
+        ORDER BY c.aid, c.year
         """
     ).df()
     connection.close()
@@ -54,6 +68,7 @@ def next_year_results(cases):
     return {
         "short_cases_before_last_year": int((cases["short"] & (cases["year"] < last_year)).sum()),
         "short_cases_with_next_year": len(after_short),
+        "projects_with_next_year": int(after_short["aid"].nunique()),
         "short_again_after_short_year": float(after_short["short_next"].mean()),
         "fine_cases_with_next_year": len(after_fine),
         "short_after_fine_year": float(after_fine["short_next"].mean()),
@@ -64,20 +79,27 @@ def next_year_results(cases):
 
 
 def new_project_results(cases):
-    """Flag a new project when the donor's other projects got under 70% of plan in earlier years."""
+    """Flag a new project when the donor's other projects got under 70% of plan in earlier years.
+
+    New means its first payment came in the year of the case.
+    """
     outcomes = []
     flags = []
+    flags_by_donor = {}
     new_projects = 0
     for case in cases[cases["year"] >= TEST_FIRST_YEAR].itertuples():
-        earlier = cases[cases["year"] < case.year]
-        if (earlier["aid"] == case.aid).any():
+        if case.first_payment_year < case.year:
             continue
         new_projects = new_projects + 1
+        earlier = cases[cases["year"] < case.year]
         donor_cases = earlier[earlier["donor"] == case.donor]
         if len(donor_cases) == 0:
             continue
         outcomes.append(case.short)
-        flags.append(donor_cases["paid"].sum() < THRESHOLD * donor_cases["planned"].sum())
+        flag = donor_cases["paid"].sum() < THRESHOLD * donor_cases["planned"].sum()
+        flags.append(flag)
+        if flag:
+            flags_by_donor[case.donor] = flags_by_donor.get(case.donor, 0) + 1
 
     right = 0
     for outcome, flag in zip(outcomes, flags):
@@ -89,14 +111,27 @@ def new_project_results(cases):
         "fell_short": int(sum(outcomes)),
         "flagged": int(sum(flags)),
         "flags_right": right,
+        "most_flags_for_one_donor": max(flags_by_donor.values(), default=0),
     }
 
 
 def main():
     cases = load_cases()
-    results = {"next_year": next_year_results(cases), "new_projects": new_project_results(cases)}
-    for name, value in results["next_year"].items():
-        results["next_year"][name] = round(value, 6)
+    others = cases[cases["donor"] != LARGEST_DONOR]
+    arrived = others["paid"].clip(upper=others["planned"])
+    results = {
+        "next_year": next_year_results(cases),
+        "new_projects": new_project_results(cases),
+        "without_largest_donor": {
+            "largest_donor_share_of_planned": 1 - others["planned"].sum() / cases["planned"].sum(),
+            "cases": len(others),
+            "arrived_share": arrived.sum() / others["planned"].sum(),
+            "paid_over_planned": others["paid"].sum() / others["planned"].sum(),
+            "share_short": others["short"].mean(),
+            "next_year": next_year_results(others),
+        },
+    }
+    results = round_numbers(results)
     OUTPUT_PATH.write_text(json.dumps(results, indent=2))
     print(json.dumps(results, indent=2))
 

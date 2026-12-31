@@ -1,4 +1,4 @@
-"""Stage 11: the charts, written to figures/."""
+"""The charts, written to figures/."""
 import json
 from pathlib import Path
 
@@ -19,20 +19,24 @@ RATIO_CAP = 3.0
 
 def planned_vs_disbursed_by_year(connection):
     by_year = connection.execute(
-        "SELECT year, planned_usd / 1e6 AS planned_m, arrived_usd / 1e6 AS arrived_m FROM mart_by_year ORDER BY year"
+        "SELECT year, comparable_activity_years AS cases, planned_usd / 1e6 AS planned_m, arrived_usd / 1e6 AS arrived_m "
+        "FROM mart_by_year ORDER BY year"
     ).df()
 
     figure, axis = plt.subplots(figsize=(10, 5))
     width = 0.4
     positions = list(range(len(by_year)))
-    left_positions = [p - width / 2 for p in positions]
-    right_positions = [p + width / 2 for p in positions]
+    left_positions = []
+    right_positions = []
+    for position in positions:
+        left_positions.append(position - width / 2)
+        right_positions.append(position + width / 2)
     axis.bar(left_positions, by_year["planned_m"], width, label="Planned", color=PLANNED_COLOUR)
     axis.bar(right_positions, by_year["arrived_m"], width, label="Arrived in its year", color=ARRIVED_COLOUR)
     axis.set_xticks(positions)
     axis.set_xticklabels(by_year["year"].astype(int), rotation=45)
     axis.set_ylabel("US dollars, millions")
-    axis.set_title("Aid to Kenya: how much arrived in the year it was planned for")
+    axis.set_title(f"Aid to Kenya: how much arrived in its planned year ({by_year['cases'].sum():,} cases I could compare)")
     axis.legend()
     figure.tight_layout()
     figure.savefig(FIGURES_DIR / "planned_vs_disbursed_by_year.png", dpi=150)

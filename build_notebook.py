@@ -32,6 +32,7 @@ Donors report in a shared format called IATI. I downloaded the Kenya records fro
 code("""
 import json
 import sys
+from pathlib import Path
 
 import duckdb
 import matplotlib.pyplot as plt
@@ -40,9 +41,13 @@ import pandas as pd
 sys.path += ["clean", "baseline"]
 pd.options.display.float_format = "{:,.2f}".format
 
-activities = pd.read_csv("data/raw/act_2026-10-19.csv", low_memory=False)
-payments = pd.read_csv("data/raw/trans_2026-10-19.csv", low_memory=False, dtype={"trans_code": str, "trans_flow_code": str})
-budgets = pd.read_csv("data/raw/budget_2026-10-19.csv", low_memory=False)
+def newest(name):
+    return sorted(Path("data/raw").glob(f"{name}_*.csv"))[-1]
+
+
+activities = pd.read_csv(newest("act"), low_memory=False)
+payments = pd.read_csv(newest("trans"), low_memory=False, dtype={"trans_code": str, "trans_flow_code": str})
+budgets = pd.read_csv(newest("budget"), low_memory=False)
 print("Projects:", len(activities), " Transactions:", len(payments), " Budget lines:", len(budgets))
 payments[["aid", "trans_day", "trans_code", "trans_flow_code", "trans_currency", "trans_value", "trans_usd", "trans_sector"]].head()
 """)
@@ -58,7 +63,7 @@ payments["trans_code"].value_counts().head(5).to_frame("rows")
 md("""
 Several things need care:
 
-- `D` is a payment by the donor. `IF` and `11` are the receiver reporting the **same** money, so adding them would count it twice.
+- `D` is a payment by the donor. `IF` is the receiver reporting the **same** money, and `11` is money the receiver was promised. Adding them would count money twice.
 - Some dates are impossible, and some amounts are negative.
 - The budget table mixes budgets with a second kind of row, called `plan`.
 
@@ -135,6 +140,7 @@ database.execute('''
            share_within_1pct * 100 AS "within 1% of plan, %", median_ratio AS "typical paid / planned"
     FROM dim_donor
     WHERE budget_mirrors_actuals OR budget_partial OR budget_needs_based
+    ORDER BY donor_name
 ''').df()
 """)
 md("""
@@ -170,6 +176,25 @@ plt.show()
 md("""
 From here on, **falling short** means getting under 70% of the plan.
 
+Before going further, I check whether one donor carries the result.
+""")
+code("""
+by_donor = cases.groupby("donor_name")["planned_usd"].sum().sort_values(ascending=False) / 1e6
+print(by_donor.head(3).round(0))
+
+bank = cases["donor_name"] == "African Development Bank"
+others = cases[~bank]
+print(f"\\nThe bank's share of the planned money: {cases.loc[bank, 'planned_usd'].sum() / cases['planned_usd'].sum():.0%}")
+print(f"Arrived without it: {others['arrived_usd'].sum() / others['planned_usd'].sum():.0%}")
+
+bank_budgets = budgets[(budgets["budget"] == "budget") & budgets["aid"].isin(cases.loc[bank, "aid"])]
+sizes = bank_budgets.groupby(["aid", "budget_sector"])["budget_value"].nunique()
+print(f"Bank projects where every budget line is the same amount: {(sizes == 1).sum()} of {len(sizes)}")
+""")
+md("""
+**One donor is half of the money.** The African Development Bank splits each project into equal amounts, so its budget looks like a loan total divided up, not a real yearly plan.
+Without it the answer barely moves, so I keep it in and say so.
+
 ## 7. Does the missing money arrive a year later?
 
 I look at the same project one year after it fell short.
@@ -187,7 +212,7 @@ print(f"If every dollar paid the next year was late money: {next_year['share_mad
 """)
 md("""
 **A project that falls short usually does it again:** 64%, against 13% after a year that went fine. Little of the missing money shows up as extra. Some may be inside the next
-year's plan, and I can't see that. But even in the best case, over 40% did not arrive within a year.
+year's plan, and I can't see that. But for these 354 shortfalls, at least 43% did not arrive the next year.
 
 ## 8. Can a shortfall be predicted?
 
@@ -205,24 +230,25 @@ print(f"{model['test_rows']} cases, {model['test_base_rate_under_70']:.0%} fell 
 scores
 """)
 md("""
-The model is no better, so I would use the rule. Anyone can check it by hand.
+At the same number of flags the model is no better, so I would use the rule. Anyone can check it by hand.
 
-The rule needs a history. For a new project, I try the donor's record on its other projects.
+The rule needs a history. For a project that was never paid before, I try the donor's record on its other projects.
 """)
 code("""
 json.load(open("outputs/follow_up.json"))["new_projects"]
 """)
 md("""
-41 of the 50 flags were right, but they found only 41 of the 141 shortfalls. It is a useful warning, not a full answer.
+30 of the 35 flags were right, but they found only 30 of the 92 shortfalls. It is a useful warning, not a full answer.
 
 ## 9. What I take from this
 
-- Expect about three quarters of the planned money in the year it was planned for.
+- A project's yearly plan is not certain. About 3 in 10 got under 70% of it.
 - After one bad year, plan for another.
 - Check a donor's record before counting on a new project.
 
 **Limits**
 
+- Half of the planned money is one bank, whose budgets are not real yearly plans.
 - Only 2,901 of 46,232 project-years could be compared. Donors who report this well may not be typical.
 - Projects with a plan and no reported payment are left out. Counting them as zero gives 63% instead of 73%.
 - A project can look short because its plan changed.

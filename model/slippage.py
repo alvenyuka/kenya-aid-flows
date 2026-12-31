@@ -1,4 +1,4 @@
-"""Stage 8: can a logistic regression spot shortfalls better than the simple rule?
+"""Can a logistic regression spot shortfalls better than the simple rule?
 
 It is trained on years before 2020 and scored on the same 2020 to 2024 cases as the rule. What it knows about a case:
   prior_ratio, prior_years                      the project's own earlier years
@@ -162,14 +162,11 @@ def main():
     test_probability = model.predict_proba(x_test_scaled)[:, 1]
     model_flags = test_probability > DECISION_CUTOFF
 
-    # Baseline on the same rows: flag when the earlier-years ratio is under 70%.
-    # (prior_ratio here is capped at 3, which does not change a "under 0.7" flag.)
+    # The simple rule on the same rows
     baseline_flags = test["prior_ratio"] < THRESHOLD
     baseline_score = -test["prior_ratio"]
 
-    # The model flags at a fixed 0.5. To compare like with like, also show the model's
-    # precision and recall when it flags the same NUMBER of rows as the baseline,
-    # taking the highest probabilities. This uses the baseline's flag count, not the outcomes.
+    # To compare fairly, let the model raise the same number of flags as the rule.
     flag_count = int(baseline_flags.sum())
     top_rows = np.argsort(-test_probability)[:flag_count]
     same_count_flags = np.zeros(len(test), dtype=bool)

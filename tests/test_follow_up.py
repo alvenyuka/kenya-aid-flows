@@ -6,6 +6,7 @@ import follow_up
 
 def make_cases(rows):
     cases = pd.DataFrame(rows, columns=["aid", "donor", "year", "planned", "paid"])
+    cases["first_payment_year"] = cases.groupby("aid")["year"].transform("min")
     cases["short"] = cases["paid"] < 0.7 * cases["planned"]
     return cases
 
@@ -39,4 +40,7 @@ def test_new_projects_use_only_the_donors_earlier_years():
         ("A", "Bad", 2021, 100.0, 90.0),   # not a new project
     ])
     results = follow_up.new_project_results(cases)
-    assert results == {"new_projects": 3, "donor_has_record": 1, "fell_short": 1, "flagged": 1, "flags_right": 1}
+    cases.loc[cases["aid"] == "B", "first_payment_year"] = 2015  # paid before, so B is not new
+    assert follow_up.new_project_results(cases)["new_projects"] == 2
+    assert results == {"new_projects": 3, "donor_has_record": 1, "fell_short": 1, "flagged": 1, "flags_right": 1,
+                       "most_flags_for_one_donor": 1}

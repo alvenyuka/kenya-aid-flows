@@ -140,17 +140,11 @@ SELECT
 FROM stg_commitments
 GROUP BY aid, year;
 
--- Step 5. Full outer join: many activities have a plan but no disbursement, or the reverse.
--- Only years inside year_window are kept.
---
--- coverage_class says how far the plan can be trusted as "the plan for this year":
---   full_annual       annual budget lines cover every day of the year. Used for the headline.
---   part_year         annual lines cover only part of the year (a plan for 3 months, say).
---   multi_year_split  only multi-year lines touch the year, so the year's plan is a
---                     share of a longer budget (assumes the money is spread evenly).
---   no_plan           no original budget line touches the year.
--- planned_usd comes from annual lines only when coverage is full (a long line over the
--- same year would double the plan); otherwise from all lines.
+-- Step 5. Put plans and payments side by side. coverage_class says how good the plan is:
+--   full_annual       yearly budgets cover every day of the year (the only class in the main result)
+--   part_year         yearly budgets cover part of the year
+--   multi_year_split  only a share of a longer budget
+--   no_plan           no first budget
 CREATE OR REPLACE TABLE fact_base AS
 WITH keys AS (
     SELECT aid, year FROM planned_by_activity_year

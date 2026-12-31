@@ -1,4 +1,4 @@
-"""Stage 6: collect the headline figures into outputs/results.json.
+"""Collect the headline figures into outputs/results.json.
 
 The README and the results page quote only numbers from this file.
 """
@@ -20,8 +20,7 @@ OUTPUT_DIR = PROJECT_DIR / "outputs"
 
 TOP_N = 10
 # A donor or sector needs at least this many comparable activity-years to be ranked.
-# Smaller groups swing on one or two projects (the UN refugee agency's low score
-# rested on 2 rows when everything was ranked).
+# Smaller groups swing on one or two projects.
 MIN_ACTIVITY_YEARS = 10
 
 
