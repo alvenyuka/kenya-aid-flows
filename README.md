@@ -28,7 +28,7 @@ I could fairly compare 2,901 cases between 2010 and 2024. One case is one projec
 
 ![Bar chart. After a year that went fine, 13% of projects fell short the next year. After a year that fell short, 64% did](figures/after_a_short_year.png)
 
-**4. Can you see a shortfall coming?** Often. I flagged projects that got under 70% of their plan in earlier years, and tested this on 706 later cases. 67% of the flags were right, and they found 59% of the shortfalls. A machine learning model did no better.
+**4. Can you see a shortfall coming?** Often. I flagged projects that got under 70% of their plan in earlier years, and tested this on 706 later cases. 67% of the flags were right, and they found 59% of the shortfalls. Flagging every case would be right 31% of the time. With the same number of flags, a machine learning model did no better.
 
 **5. What about a project that was never paid before?** The donor's other projects help a little. Out of 281 new projects, this raised 35 flags, and 30 were right. But 92 fell short, so it missed most of them.
 

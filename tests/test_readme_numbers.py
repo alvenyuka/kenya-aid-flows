@@ -34,6 +34,7 @@ def test_readme():
         f"Only {next_year['share_made_up']:.0%} of the missing money",
         f"on {rule['activity_years_scored']} later cases",
         f"{rule['precision']:.0%} of the flags were right, and they found {rule['recall']:.0%}",
+        f"Flagging every case would be right {rule['flag_everything_precision']:.0%} of the time",
         f"Out of {new['donor_has_record']} new projects, this raised {new['flagged']} flags, and {new['flags_right']} were right",
         f"follow {next_year['short_cases_with_next_year']} of {next_year['short_cases_before_last_year']} shortfalls",
         f"At most {next_year['share_made_up_at_most']:.0%} could have come",
