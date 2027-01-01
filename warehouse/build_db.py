@@ -1,4 +1,4 @@
-"""Stage 3: load the cleaned parquet files into a DuckDB file."""
+"""Load the cleaned parquet files into a DuckDB file."""
 from pathlib import Path
 
 import duckdb

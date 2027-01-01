@@ -1,4 +1,4 @@
-"""Stage 2: clean the three raw tables and write parquet files plus the rule log."""
+"""Clean the three raw tables and write parquet files plus the rule log."""
 from pathlib import Path
 
 import pandas as pd

@@ -1,4 +1,4 @@
-"""Stage 1: download Kenya's IATI data from the d-portal query API.
+"""Download Kenya's IATI data from the d-portal query API.
 
 Writes one raw CSV per table to data/raw/<table>_<YYYY-MM-DD>.csv and a fetch log to
 data/raw/fetch_log.json. Without --refresh the most recent download on disk is reused, whatever

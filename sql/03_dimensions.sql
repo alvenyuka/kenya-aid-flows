@@ -33,49 +33,30 @@ FROM stg_activities AS a
 LEFT JOIN disbursed_ranked AS d ON d.aid = a.aid AND d.rank_in_activity = 1
 LEFT JOIN planned_ranked AS p ON p.aid = a.aid AND p.rank_in_activity = 1;
 
--- Three kinds of publisher make the plan-against-actual comparison meaningless. The
--- thresholds below were chosen AFTER looking at the data (they are not from a standard):
---   budget_mirrors_actuals: the budget is a copy of the disbursements (the Gates
---     Foundation). At least 100 such activity-years and 95% or more within 1% of plan.
---   budget_partial: the budget covers only a slice of the spending (CGIAR). At least 100
---     such activity-years and a median ratio above 3.
--- Both tests count every activity-year with a plan above zero and a disbursement row,
--- whatever its coverage class, so a publisher is judged on all its data and not only on
--- the part that the coverage rule lets through (most CGIAR years fail the coverage rule
--- already, which is why only 20 of its years reach the headline set).
---   budget_needs_based: the budget is a needs-based appeal (the UN refugee agency, UNHCR),
---     not a spending plan. At least 3 years with a comparable activity-year; in EVERY such
---     year it disbursed (code D) under 30% of its plan; at least 70% of its planned money
---     sits on lines with no stated budget type; and it reports more spending as
---     expenditure (code E) than as disbursement. These thresholds were chosen after
---     looking at UNHCR's numbers, so the rule is built to describe it.
--- A flagged reporting organisation keeps its rows in the fact table but leaves the marts.
--- The "pre2020" flags use only years before 2020, so the baseline in baseline/ does not
--- use information from the years it is scored on.
+-- Donors whose budgets cannot be compared with their payments. I chose the limits after seeing the data.
+--   budget_mirrors_actuals: the budget is a copy of the payments (Gates Foundation)
+--   budget_partial: the budget covers only part of the spending (CGIAR)
+--   budget_needs_based: the budget describes needs, not a plan (UNHCR)
+-- Each rule is worked out twice: on all years, and on the years before 2020 for the simple rule in baseline/,
+-- so that rule never uses the years it is tested on.
 CREATE OR REPLACE TABLE dim_donor AS
-WITH all_years AS (
+WITH periods AS (
+    SELECT * FROM (VALUES ('all', 2024), ('before 2020', 2019)) AS p(period, last_year)
+),
+plan_match AS (
     SELECT
+        p.period,
         a.reporting_ref,
         COUNT(*) AS n,
         AVG(CAST(abs(f.ratio - 1) <= 0.01 AS INTEGER)) AS share_within_1pct,
         quantile_cont(f.ratio, 0.5) AS median_ratio
     FROM fact_activity_year AS f
     INNER JOIN stg_activities AS a ON a.aid = f.aid
+    INNER JOIN periods AS p ON f.year <= p.last_year
     WHERE f.planned_usd > 0 AND f.disbursement_rows > 0
-    GROUP BY a.reporting_ref
+    GROUP BY p.period, a.reporting_ref
 ),
-before_2020 AS (
-    SELECT
-        a.reporting_ref,
-        COUNT(*) AS n,
-        AVG(CAST(abs(f.ratio - 1) <= 0.01 AS INTEGER)) AS share_within_1pct,
-        quantile_cont(f.ratio, 0.5) AS median_ratio
-    FROM fact_activity_year AS f
-    INNER JOIN stg_activities AS a ON a.aid = f.aid
-    WHERE f.planned_usd > 0 AND f.disbursement_rows > 0 AND f.year < 2020
-    GROUP BY a.reporting_ref
-),
-needs_years AS (
+yearly AS (
     SELECT
         a.reporting_ref,
         f.year,
@@ -87,67 +68,63 @@ needs_years AS (
     WHERE f.is_comparable
     GROUP BY a.reporting_ref, f.year
 ),
-needs_all AS (
+needs AS (
     SELECT
-        reporting_ref,
+        p.period,
+        y.reporting_ref,
         COUNT(*) AS years,
-        MAX(disbursed_usd / planned_usd) AS highest_yearly_ratio,
-        SUM(planned_untyped_usd) / SUM(planned_usd) AS untyped_share
-    FROM needs_years
-    GROUP BY reporting_ref
+        MAX(y.disbursed_usd / y.planned_usd) AS highest_yearly_ratio,
+        SUM(y.planned_untyped_usd) / SUM(y.planned_usd) AS untyped_share
+    FROM yearly AS y
+    INNER JOIN periods AS p ON y.year <= p.last_year
+    GROUP BY p.period, y.reporting_ref
 ),
-needs_before_2020 AS (
+spending AS (
     SELECT
-        reporting_ref,
-        COUNT(*) AS years,
-        MAX(disbursed_usd / planned_usd) AS highest_yearly_ratio,
-        SUM(planned_untyped_usd) / SUM(planned_usd) AS untyped_share
-    FROM needs_years
-    WHERE year < 2020
-    GROUP BY reporting_ref
-),
-spending_all AS (
-    SELECT
+        p.period,
         a.reporting_ref,
         SUM(CASE WHEN t.trans_code = 'E' THEN t.trans_usd ELSE 0 END) AS expenditure_usd,
         SUM(CASE WHEN t.trans_code = 'D' THEN t.trans_usd ELSE 0 END) AS disbursed_usd
     FROM raw_transactions AS t
     INNER JOIN stg_activities AS a ON a.aid = t.aid
-    WHERE t.trans_year BETWEEN 2010 AND 2024
-    GROUP BY a.reporting_ref
+    INNER JOIN periods AS p ON t.trans_year BETWEEN 2010 AND p.last_year
+    GROUP BY p.period, a.reporting_ref
 ),
-spending_before_2020 AS (
+flags AS (
     SELECT
-        a.reporting_ref,
-        SUM(CASE WHEN t.trans_code = 'E' THEN t.trans_usd ELSE 0 END) AS expenditure_usd,
-        SUM(CASE WHEN t.trans_code = 'D' THEN t.trans_usd ELSE 0 END) AS disbursed_usd
-    FROM raw_transactions AS t
-    INNER JOIN stg_activities AS a ON a.aid = t.aid
-    WHERE t.trans_year BETWEEN 2010 AND 2019
-    GROUP BY a.reporting_ref
+        m.period,
+        m.reporting_ref,
+        m.n,
+        m.share_within_1pct,
+        m.median_ratio,
+        m.n >= 100 AND m.share_within_1pct >= 0.95 AS mirrors,
+        m.n >= 100 AND m.median_ratio > 3 AS partial,
+        COALESCE(n.years >= 3 AND n.highest_yearly_ratio < 0.30 AND n.untyped_share >= 0.7
+                 AND s.expenditure_usd > s.disbursed_usd, FALSE) AS needs_based
+    FROM plan_match AS m
+    LEFT JOIN needs AS n ON n.period = m.period AND n.reporting_ref = m.reporting_ref
+    LEFT JOIN spending AS s ON s.period = m.period AND s.reporting_ref = m.reporting_ref
+),
+donors AS (
+    SELECT reporting_ref, mode(reporting) AS donor_name
+    FROM stg_activities
+    GROUP BY reporting_ref
 )
 SELECT
-    a.reporting_ref,
-    mode(a.reporting) AS donor_name,
-    COALESCE(MAX(x.n), 0) AS activity_years_with_plan_and_disbursement,
-    MAX(x.share_within_1pct) AS share_within_1pct,
-    MAX(x.median_ratio) AS median_ratio,
-    COALESCE(MAX(x.n) >= 100 AND MAX(x.share_within_1pct) >= 0.95, FALSE) AS budget_mirrors_actuals,
-    COALESCE(MAX(x.n) >= 100 AND MAX(x.median_ratio) > 3, FALSE) AS budget_partial,
-    COALESCE(MAX(na.years) >= 3 AND MAX(na.highest_yearly_ratio) < 0.30 AND MAX(na.untyped_share) >= 0.7
-             AND MAX(sa.expenditure_usd) > MAX(sa.disbursed_usd), FALSE) AS budget_needs_based,
-    COALESCE(MAX(y.n) >= 100 AND MAX(y.share_within_1pct) >= 0.95, FALSE) AS budget_mirrors_actuals_pre2020,
-    COALESCE(MAX(y.n) >= 100 AND MAX(y.median_ratio) > 3, FALSE) AS budget_partial_pre2020,
-    COALESCE(MAX(nb.years) >= 3 AND MAX(nb.highest_yearly_ratio) < 0.30 AND MAX(nb.untyped_share) >= 0.7
-             AND MAX(sb.expenditure_usd) > MAX(sb.disbursed_usd), FALSE) AS budget_needs_based_pre2020
-FROM stg_activities AS a
-LEFT JOIN all_years AS x ON x.reporting_ref = a.reporting_ref
-LEFT JOIN before_2020 AS y ON y.reporting_ref = a.reporting_ref
-LEFT JOIN needs_all AS na ON na.reporting_ref = a.reporting_ref
-LEFT JOIN needs_before_2020 AS nb ON nb.reporting_ref = a.reporting_ref
-LEFT JOIN spending_all AS sa ON sa.reporting_ref = a.reporting_ref
-LEFT JOIN spending_before_2020 AS sb ON sb.reporting_ref = a.reporting_ref
-GROUP BY a.reporting_ref;
+    d.reporting_ref,
+    d.donor_name,
+    COALESCE(f.n, 0) AS activity_years_with_plan_and_disbursement,
+    f.share_within_1pct,
+    f.median_ratio,
+    COALESCE(f.mirrors, FALSE) AS budget_mirrors_actuals,
+    COALESCE(f.partial, FALSE) AS budget_partial,
+    COALESCE(f.needs_based, FALSE) AS budget_needs_based,
+    COALESCE(b.mirrors, FALSE) AS budget_mirrors_actuals_pre2020,
+    COALESCE(b.partial, FALSE) AS budget_partial_pre2020,
+    COALESCE(b.needs_based, FALSE) AS budget_needs_based_pre2020
+FROM donors AS d
+LEFT JOIN flags AS f ON f.reporting_ref = d.reporting_ref AND f.period = 'all'
+LEFT JOIN flags AS b ON b.reporting_ref = d.reporting_ref AND b.period = 'before 2020';
 
 -- Which activities report disbursements (D) in any year, and which report only
 -- expenditure (E). An E-only activity has no disbursement rows, which does not mean
@@ -169,7 +146,6 @@ SELECT
     -- The headline set with only the mirror and partial rules, for the "UNHCR put back" sensitivity.
     (d.budget_mirrors_actuals OR d.budget_partial) AS publisher_left_out_without_needs_rule,
     d.budget_needs_based,
-    (d.budget_mirrors_actuals_pre2020 OR d.budget_partial_pre2020 OR d.budget_needs_based_pre2020) AS publisher_left_out_pre2020,
     -- Used by the baseline: the Gates copy rule uses all years (a copied budget is a feature of
     -- the budget, not of the outcome); CGIAR and UNHCR use only years before 2020.
     (d.budget_mirrors_actuals OR d.budget_partial_pre2020 OR d.budget_needs_based_pre2020) AS publisher_left_out_baseline,

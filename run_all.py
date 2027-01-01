@@ -1,7 +1,7 @@
 """Run every stage in order. Stops at the first stage that fails.
 
-    py -3 run_all.py              (re-uses today's downloaded files if they exist)
-    py -3 run_all.py --refresh    (download again)
+    python run_all.py              (re-uses the last download if there is one)
+    python run_all.py --refresh    (download again)
 """
 import subprocess
 import sys
@@ -19,9 +19,10 @@ STAGES = [
     ("6 checks", "checks/run_checks.py"),
     ("7 baseline", "baseline/rule_of_thumb.py"),
     ("8 model", "model/slippage.py"),
-    ("9 results", "report/make_results.py"),
-    ("10 figures", "report/make_figures.py"),
-    ("11 page", "site/build_page.py"),
+    ("9 follow-up", "baseline/follow_up.py"),
+    ("10 results", "report/make_results.py"),
+    ("11 figures", "report/make_figures.py"),
+    ("12 page", "site/build_page.py"),
 ]
 
 

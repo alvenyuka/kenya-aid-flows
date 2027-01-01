@@ -1305,10 +1305,10 @@
   },
   "first_look_naive_table": {
     "years": "2010 to 2024",
-    "planned_usd": 42337783866.57,
-    "disbursed_usd": 45354378640.27,
-    "ratio": 1.071251,
-    "lowest_yearly_ratio": 0.204257,
-    "highest_yearly_ratio": 4.931339
+    "planned_usd": 42658229682.07,
+    "disbursed_usd": 46013706226.36,
+    "ratio": 1.07866,
+    "lowest_yearly_ratio": 0.211412,
+    "highest_yearly_ratio": 4.780962
   }
 }

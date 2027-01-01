@@ -1,25 +1,10 @@
-"""Stage 7: a rule-of-thumb baseline for a later model.
+"""A simple rule to beat before trying a model.
 
-Rule: flag an activity-year when the same activity, in the years BEFORE it, disbursed
-less than 70% of what it planned (all earlier years in the population added together).
-The flag is then checked against what happened in that year (actual ratio under 70%).
-Only years from TEST_FIRST_YEAR on are scored, so the rule is judged on later years.
+Flag a project when it received under 70% of its plan in earlier years, then check what happened that year.
+Only 2020 to 2024 are scored, and a flag never uses that year or later ones.
 
-Population (the view baseline_activity_years): full-year annual plans above zero, for
-publishers not excluded under the baseline rules. The Gates copy rule uses all years
-(a copied budget is a property of the budget); the CGIAR and UNHCR rules use only years
-before 2020. Sector is not used.
-
-Two versions are scored:
-  headline  only activity-years with at least one disbursement row. Earlier years come
-            from the same population.
-  zero_fill also activity-years with no disbursement row, counted as zero disbursed, when
-            the activity had a disbursement in an EARLIER year. Nothing about later years
-            decides who is in, so years after an activity's last disbursement are scored
-            as zeros. Part of what this version finds is activities that stop reporting.
-
-Accuracy is not reported, because a rule that flags nothing (or everything) can score
-well on it. Precision and recall are compared with the flag-everything line instead.
+  headline   years with at least one payment
+  zero_fill  also counts years with no payment as zero, if the project was paid in an earlier year
 """
 import json
 import sys

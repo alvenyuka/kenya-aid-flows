@@ -125,10 +125,7 @@ INNER JOIN dim_activity AS d ON d.aid = f.aid
 WHERE f.planned_usd > 0 AND f.disbursement_rows > 0 AND NOT d.publisher_left_out
 GROUP BY f.coverage_class;
 
--- Sensitivity 2 (a lower bound): add the full-year plans that have NO disbursement row in
--- the year, counted as zero disbursed, but only for activities that report disbursements
--- in some other year. For these a zero is probably a real gap; for an activity that never
--- reports a disbursement it may only be a reporting habit.
+-- Sensitivity 2: count a year with no payment as zero, if the project reports payments in another year.
 CREATE OR REPLACE TABLE sensitivity_zero_disbursed AS
 SELECT
     COUNT(*) AS activity_years,

@@ -4,9 +4,13 @@ No cleaning rules here. This is the starting point the cleaning and SQL stages i
 Prints a few facts about the raw files and writes outputs/first_look.json.
 """
 import json
+import sys
 from pathlib import Path
 
 import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "clean"))
+from common import FIRST_DAY, LAST_VALID_DAY  # noqa: E402
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 RAW_DIR = PROJECT_DIR / "data" / "raw"
@@ -22,8 +26,8 @@ def latest_raw_file(table_name):
 
 
 def year_from_day(day_numbers):
-    """Days since 1970 -> calendar year, using the average year length (good enough here)."""
-    return (1970 + day_numbers / 365.25).astype("float").round(0)
+    """Days since 1970 -> calendar year. Impossible dates become empty."""
+    return pd.to_datetime(day_numbers, unit="D", errors="coerce").dt.year
 
 
 def main():
@@ -39,7 +43,7 @@ def main():
     print("\nbudget types (blank is common):")
     print(budgets["budget_type"].value_counts(dropna=False))
     print("\nmissing sector on transactions:", int(transactions["trans_sector"].isna().sum()))
-    print("trans_day outside 2000..2026:", int(((transactions["trans_day"] < 10957) | (transactions["trans_day"] > 20819)).sum()))
+    print("dated before 2000 or after 2026:", int(((transactions["trans_day"] < FIRST_DAY) | (transactions["trans_day"] > LAST_VALID_DAY)).sum()))
 
     # The simplest table: original budgets (type 1) by the year the budget STARTS,
     # against disbursements (code D) by the year they happened. No other rule.

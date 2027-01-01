@@ -1,26 +1,10 @@
-"""Stage 8: a logistic regression that flags activity-years likely to arrive under 70% of plan.
+"""Can a logistic regression spot shortfalls better than the simple rule?
 
-Same rules as the rule-of-thumb baseline (baseline/rule_of_thumb.py):
-  * population: the view baseline_activity_years, only years with a disbursement row;
-  * rows scored: test years (2020 to 2024) of activities with at least one earlier year;
-  * the model is trained on years before 2020 only, and nothing is tuned on the test years.
-
-Every feature uses information from EARLIER years, or the plan itself (which is known
-before the year starts):
-  prior_ratio              disbursed / planned over the activity's earlier years (capped at 3)
-  prior_years              how many earlier years the activity has
-  plan_size                log10 of the year's planned dollars
-  publisher_prior_share    the publisher's share of activity-years under 70% in years BEFORE this
-                           row's year (so a row never sees its own year or later). These publisher
-                           features keep updating through the test years: a 2022 row uses the
-                           outcomes of 2020 and 2021, strictly earlier years only, like prior_ratio.
-  publisher_prior_rows     how many publisher rows came before this year (log)
-  sector                   the sector group with the most planned money in the activity's budget
-                           lines (a plan, not an outcome), top groups only
-The coverage class is the same for every row (full-year annual plans), so it is not a feature.
-
-Compared with the baseline on the same test rows: precision, recall, PR-AUC (area under the
-precision-recall curve) and base rate. Accuracy is not reported.
+It is trained on years before 2020 and scored on the same 2020 to 2024 cases as the rule. What it knows about a case:
+  prior_ratio, prior_years                      the project's own earlier years
+  plan_size                                     the year's plan
+  publisher_prior_share, publisher_prior_rows   how the donor's projects did in earlier years
+  sector                                        the sector with the most planned money
 """
 import json
 import math
@@ -178,14 +162,11 @@ def main():
     test_probability = model.predict_proba(x_test_scaled)[:, 1]
     model_flags = test_probability > DECISION_CUTOFF
 
-    # Baseline on the same rows: flag when the earlier-years ratio is under 70%.
-    # (prior_ratio here is capped at 3, which does not change a "under 0.7" flag.)
+    # The simple rule on the same rows
     baseline_flags = test["prior_ratio"] < THRESHOLD
     baseline_score = -test["prior_ratio"]
 
-    # The model flags at a fixed 0.5. To compare like with like, also show the model's
-    # precision and recall when it flags the same NUMBER of rows as the baseline,
-    # taking the highest probabilities. This uses the baseline's flag count, not the outcomes.
+    # To compare fairly, let the model raise the same number of flags as the rule.
     flag_count = int(baseline_flags.sum())
     top_rows = np.argsort(-test_probability)[:flag_count]
     same_count_flags = np.zeros(len(test), dtype=bool)
